@@ -96,7 +96,7 @@ post_init()
 {
     LEVEL_ENDON
 
-    flag_wait("initial_blackscreen_passed");
+    wait_for_game_start();
 
     thread init_b2_hud();
     thread init_b2_box();
@@ -112,6 +112,36 @@ post_init()
 #if BETA == 1
     beta_mode();
 #endif
+}
+
+wait_for_game_start()
+{
+    LEVEL_ENDON
+
+    if (!is_mob())
+    {
+        flag_wait("initial_blackscreen_passed");
+        return;
+    }
+
+    /* The opening afterlife can hand over controls before the blackscreen is over */
+    flag_init("b2_afterlife_unfreeze");
+    flag_wait("initial_players_connected");
+
+    foreach (player in getplayers())
+        player thread watch_afterlife_unfreeze();
+
+    flag_wait_any("initial_blackscreen_passed", "b2_afterlife_unfreeze");
+}
+
+watch_afterlife_unfreeze()
+{
+    PLAYER_ENDON
+
+    self waittill("player_fake_corpse_created");
+    /* Controls are unfrozen 1.5s after the notify, see afterlife_laststand */
+    wait 1.5;
+    flag_set("b2_afterlife_unfreeze");
 }
 
 on_player_connected()
